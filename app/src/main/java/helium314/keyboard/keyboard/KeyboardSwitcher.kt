@@ -340,8 +340,9 @@ class KeyboardSwitcher private constructor() {
     /** Ends emoji search and shows the emoji view, or the normal letter keyboard. */
     fun closeEmojiSearch(toEmojiView: Boolean) {
         stopEmojiSearch()
-        if (toEmojiView) setEmojiKeyboard()
-        else resetKeyboardStateToAlphabet()
+        // the search keyboard is already an alphabet layout, so go via the emoji view to load the normal one
+        setEmojiKeyboard()
+        if (!toEmojiView) resetKeyboardStateToAlphabet()
     }
 
     fun onEmojiSearchText(text: String) {
