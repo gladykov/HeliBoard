@@ -369,7 +369,8 @@ class KeyboardSwitcher private constructor() {
         keyboardView.invalidateKey(keyboardView.keyboard?.getKey(KeyCode.EMOJI_SEARCH))
     }
 
-    private fun stopEmojiSearch() {
+    /** Ends emoji search without switching the keyboard. */
+    fun stopEmojiSearch() {
         if (!isEmojiSearchActive) return
         isEmojiSearchActive = false
         emojiSearchLayoutSet = null

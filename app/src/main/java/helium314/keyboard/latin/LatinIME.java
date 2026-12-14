@@ -225,6 +225,7 @@ public class LatinIME extends InputMethodService implements
                             msg.arg2 /* remainingTries */, this /* handler */)) {
                         // If we were able to reset the caches, then we can reload the keyboard.
                         // Otherwise, we'll do it when we can.
+                        latinIme.mKeyboardSwitcher.stopEmojiSearch(); // emoji search belongs to the previous text field
                         latinIme.mKeyboardSwitcher.reloadMainKeyboard();
                     }
                     break;
@@ -879,6 +880,7 @@ public class LatinIME extends InputMethodService implements
         if (isDifferentTextField) {
             mainKeyboardView.closing();
             mInputLogic.mSuggest.setAutoCorrectionThreshold(currentSettingsValues.mAutoCorrectionThreshold);
+            mKeyboardSwitcher.stopEmojiSearch(); // emoji search belongs to the previous text field
             mKeyboardSwitcher.reloadMainKeyboard();
             if (needToCallLoadKeyboardLater) {
                 // If we need to call loadKeyboard again later, we need to save its state now. The
