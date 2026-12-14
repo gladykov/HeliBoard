@@ -17,7 +17,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Paint.Align;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -27,6 +29,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.accessibility.MainKeyboardAccessibilityDelegate;
@@ -36,6 +39,7 @@ import helium314.keyboard.keyboard.internal.DrawingProxy;
 import helium314.keyboard.keyboard.internal.GestureFloatingTextDrawingPreview;
 import helium314.keyboard.keyboard.internal.GestureTrailsDrawingPreview;
 import helium314.keyboard.keyboard.internal.KeyDrawParams;
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.KeyPreviewChoreographer;
 import helium314.keyboard.keyboard.internal.KeyPreviewDrawParams;
 import helium314.keyboard.keyboard.internal.KeyPreviewView;
@@ -58,6 +62,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWords;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.utils.ToolbarKey;
 import helium314.keyboard.latin.utils.TypefaceUtils;
 
 import java.util.ArrayList;
@@ -702,8 +707,19 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     @Override
+    protected void onDrawKeyBackground(@NonNull final Key key, @NonNull final Canvas canvas,
+            @NonNull final Drawable background) {
+        if (isEmojiSearchField(key)) return; // drawn in onDrawKeyTopVisuals
+        super.onDrawKeyBackground(key, canvas, background);
+    }
+
+    @Override
     protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final Canvas canvas,
             @NonNull final Paint paint, @NonNull final KeyDrawParams params) {
+        if (isEmojiSearchField(key)) {
+            drawEmojiSearchField(key, canvas, paint);
+            return;
+        }
         if (key.altCodeWhileTyping() && key.isEnabled()) {
             params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
         }
@@ -721,6 +737,71 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         } else if (code == KeyCode.LANGUAGE_SWITCH) {
             drawKeyPopupHint(key, canvas, paint, params);
         }
+    }
+
+    // in the emoji bottom row (also while searching emojis) the search key looks like a search field
+    private boolean isEmojiSearchField(final Key key) {
+        final Keyboard keyboard = getKeyboard();
+        return key.getCode() == KeyCode.EMOJI_SEARCH && keyboard != null
+                && (keyboard.mId.getElement() == KeyboardElement.EMOJI_BOTTOM_ROW || keyboard.mId.getEmojiSearch());
+    }
+
+    private void drawEmojiSearchField(final Key key, final Canvas canvas, final Paint paint) {
+        final Keyboard keyboard = getKeyboard();
+        final Colors colors = Settings.getValues().mColors;
+        final int width = key.getDrawWidth();
+        final int height = key.getHeight();
+        final float margin = height * 0.15f;
+        final RectF field = new RectF(0, margin, width, height - margin);
+        final float radius = field.height() / 2;
+        paint.clearShadowLayer();
+        paint.setColor(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND));
+        canvas.drawRoundRect(field, radius, radius, paint);
+
+        final int iconSize = (int) (field.height() * 0.6f);
+        final int iconTop = (height - iconSize) / 2;
+        final int iconLeft = (int) (field.left + radius / 2);
+        drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(KeyboardIconsSet.NAME_SEARCH_KEY), iconLeft, iconTop, iconSize, colors);
+        float textRight = field.right - radius / 2;
+        final CharSequence query = KeyboardSwitcher.getInstance().getEmojiSearchQuery();
+        if (query != null) { // searching: close button on the right
+            final int closeLeft = (int) (field.right - radius / 2 - iconSize);
+            drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name()), closeLeft, iconTop, iconSize, colors);
+            textRight = closeLeft - radius / 4;
+        }
+
+        final float textLeft = iconLeft + iconSize + radius / 2;
+        final float textWidth = textRight - textLeft;
+        final boolean showHint = query == null; // no hint while searching
+        final boolean isEmpty = query == null || query.length() == 0;
+        final String text = showHint ? getContext().getString(R.string.search_field_placeholder) : query.toString();
+        paint.setTypeface(Typeface.DEFAULT);
+        paint.setTextSize(mLanguageOnSpacebarTextSize);
+        final int textColor = colors.get(ColorType.EMOJI_SEARCH_TEXT);
+        paint.setColor(showHint ? ColorUtils.blendARGB(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND), textColor, 0.5f) : textColor);
+        final float baseline = height / 2f + (-paint.ascent() - paint.descent()) / 2;
+        final float shownTextWidth = Math.min(TypefaceUtils.getStringWidth(text, paint), textWidth);
+        if (textWidth > 0 && !(isEmpty && !showHint)) {
+            // long text is cut on the left, so the end stays visible
+            canvas.save();
+            canvas.clipRect(textLeft, field.top, textRight, field.bottom);
+            paint.setTextAlign(Align.RIGHT);
+            canvas.drawText(text, textLeft + shownTextWidth, baseline, paint);
+            canvas.restore();
+        }
+        if (query != null && KeyboardSwitcher.getInstance().isEmojiSearchCursorVisible()) {
+            final float cursorX = isEmpty ? textLeft : textLeft + shownTextWidth + 2;
+            paint.setColor(textColor);
+            canvas.drawRect(cursorX, height / 2f - iconSize / 2f, cursorX + 3, height / 2f + iconSize / 2f, paint);
+        }
+    }
+
+    private static void drawIcon(final Canvas canvas, @Nullable final Drawable icon, final int left, final int top, final int size,
+            final Colors colors) {
+        if (icon == null) return;
+        colors.setColor(icon, ColorType.EMOJI_SEARCH_TEXT); // same color as the search text
+        icon.setBounds(left, top, left + size, top + size);
+        icon.draw(canvas);
     }
 
     private boolean fitsTextIntoWidth(final int width, final String text, final Paint paint) {

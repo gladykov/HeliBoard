@@ -299,13 +299,14 @@ public final class PopupKeysKeyboard extends Keyboard {
             }
             final PopupKeySpec[] popupKeys = key.getPopupKeys();
             final int defaultColumns = key.getPopupKeysColumnNumber();
-            final int spaceForKeys = keyboard.mId.getWidth() / keyWidth;
+            // occupied width is the keyboard width, except for wider keyboards like the scrollable emoji search results
+            final int spaceForKeys = keyboard.mOccupiedWidth / keyWidth;
             int finalNumColumns = spaceForKeys >= Math.min(popupKeys.length, defaultColumns)
                     ? defaultColumns
                     : (spaceForKeys > 0 ? spaceForKeys : defaultColumns);
             if (finalNumColumns < 1) finalNumColumns = 1; // avoid exception in setParameters
             mParams.setParameters(popupKeys.length, finalNumColumns, keyWidth,
-                    rowHeight, key.getX() + key.getWidth() / 2, keyboard.mId.getWidth(),
+                    rowHeight, key.getX() + key.getWidth() / 2, keyboard.mOccupiedWidth,
                     key.isPopupKeysFixedColumn(), key.isPopupKeysFixedOrder(), dividerWidth);
         }
 
