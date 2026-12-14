@@ -31,6 +31,7 @@ import helium314.keyboard.keyboard.emoji.EmojiPalettesView
 import helium314.keyboard.keyboard.internal.KeyboardState
 import helium314.keyboard.keyboard.internal.LayoutDirective
 import helium314.keyboard.keyboard.internal.ShiftMode
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.keyboard.internal.keyboard_parser.loadEmojiDefaultVersionsAndPopupSpecs
 import helium314.keyboard.latin.CapsMode
 import helium314.keyboard.latin.LatinIME
@@ -98,6 +99,10 @@ class KeyboardSwitcher private constructor() {
 
     var isEmojiSearchActive = false
         private set
+    // letter keyboard with the emoji bottom row, used while searching emojis
+    private var emojiSearchLayoutSet: KeyboardLayoutSet? = null
+    /** Text typed into the emoji search field, null if not searching. */
+    val emojiSearchQuery: CharSequence? get() = if (isEmojiSearchActive) inputView?.emojiSearchView?.query else null
 
     val mainKeyboardView get() = inputView?.keyboardView
     val keyboard get() = mainKeyboardView?.keyboard
@@ -297,28 +302,47 @@ class KeyboardSwitcher private constructor() {
         inputView?.keyboardView?.onHideWindow()
     }
 
-    /** Shows the emoji search field and results above the letter keyboard. Typed text goes into the search field. */
+    /** Shows letter rows above the emoji search field, and search results above them. Typed text goes into the search field. */
     fun startEmojiSearch() {
         val inputView = inputView ?: return
+        val sv = Settings.getValues()
+        emojiSearchLayoutSet = KeyboardLayoutSet.Builder(themeContext, latinIME.currentInputEditorInfo, sv)
+            .setKeyboardGeometry(ResourceUtils.getKeyboardWidth(themeContext, sv), ResourceUtils.getKeyboardHeight(themeContext.resources, sv))
+            .setSubtype(richImm.currentSubtype)
+            .setEmojiSearch()
+            .build()
         isEmojiSearchActive = true
-        inputView.emojiSearchView.start(
-            onEmoji = { latinIME.onTextInput(it) },
-            onClose = {
-                stopEmojiSearch()
-                setEmojiKeyboard()
-            }
-        )
+        inputView.emojiSearchView.start { latinIME.onTextInput(it) }
         // auto-capitalization depends on the app's text field, which is not where we type
         state.onResetKeyboardStateToAlphabet(Constants.TextUtils.CAP_MODE_OFF, null)
     }
 
-    fun onEmojiSearchText(text: String) = inputView?.emojiSearchView?.addText(text)
+    /** Ends emoji search and shows the emoji view, or the normal letter keyboard. */
+    fun closeEmojiSearch(toEmojiView: Boolean) {
+        stopEmojiSearch()
+        if (toEmojiView) setEmojiKeyboard()
+        else resetKeyboardStateToAlphabet()
+    }
 
-    fun onEmojiSearchDelete() = inputView?.emojiSearchView?.delete()
+    fun onEmojiSearchText(text: String) {
+        inputView?.emojiSearchView?.addText(text)
+        invalidateEmojiSearchField()
+    }
+
+    fun onEmojiSearchDelete() {
+        inputView?.emojiSearchView?.delete()
+        invalidateEmojiSearchField()
+    }
+
+    private fun invalidateEmojiSearchField() {
+        val keyboardView = inputView?.keyboardView ?: return
+        keyboardView.invalidateKey(keyboardView.keyboard?.getKey(KeyCode.EMOJI_SEARCH))
+    }
 
     private fun stopEmojiSearch() {
         if (!isEmojiSearchActive) return
         isEmojiSearchActive = false
+        emojiSearchLayoutSet = null
         inputView?.emojiSearchView?.let {
             it.stop()
             it.isGone = true
@@ -695,7 +719,8 @@ class KeyboardSwitcher private constructor() {
             setMainKeyboardFrame(currentSettingsValues, toggleState)
             // TODO: pass this object to setKeyboard instead of getting the current values.
             val oldKeyboard = inputView.keyboardView.keyboard
-            val newKeyboard = keyboardLayoutSet!!.getKeyboard(keyboardElement)
+            val layoutSet = if (isEmojiSearchActive) emojiSearchLayoutSet else keyboardLayoutSet
+            val newKeyboard = layoutSet!!.getKeyboard(keyboardElement)
             inputView.keyboardView.setKeyboard(newKeyboard)
             inputView.root.setKeyboardTopPadding(newKeyboard.mTopPadding)
             inputView.keyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn)
