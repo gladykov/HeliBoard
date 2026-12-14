@@ -104,7 +104,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
-        if (keyboardSwitcher.isEmojiSearchActive && onEmojiSearchCodeInput(primaryCode, x, isKeyRepeat)) return
+        if (keyboardSwitcher.isEmojiSearchActive && onEmojiSearchCodeInput(primaryCode, x, y, isKeyRepeat)) return
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
@@ -164,7 +164,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     // while searching emojis, text goes into the search field, other keys (shift, symbols, ...) work as usual
-    private fun onEmojiSearchCodeInput(primaryCode: Int, x: Int, isKeyRepeat: Boolean): Boolean {
+    private fun onEmojiSearchCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean): Boolean {
         when {
             primaryCode == KeyCode.EMOJI_SEARCH -> {
                 if (isOnEmojiSearchCloseButton(x)) keyboardSwitcher.closeEmojiSearch(true)
@@ -174,6 +174,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 keyboardSwitcher.closeEmojiSearch(false)
                 return true
             }
+            // the delete key in the bottom row deletes in the app's text field
+            primaryCode == KeyCode.DELETE && isInEmojiSearchBottomRow(y) -> return false
             primaryCode == KeyCode.DELETE -> keyboardSwitcher.onEmojiSearchDelete()
             primaryCode == Constants.CODE_ENTER -> {}
             primaryCode > 0 -> keyboardSwitcher.onEmojiSearchText(String(Character.toChars(primaryCode)))
@@ -185,6 +187,12 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     // the close button is drawn at the right end of the search field
+    private fun isInEmojiSearchBottomRow(y: Int): Boolean {
+        val mkv = keyboardSwitcher.mainKeyboardView ?: return false
+        val key = mkv.keyboard?.getKey(KeyCode.EMOJI_SEARCH) ?: return false
+        return mkv.getKeyY(y) >= key.y
+    }
+
     private fun isOnEmojiSearchCloseButton(x: Int): Boolean {
         val mkv = keyboardSwitcher.mainKeyboardView ?: return false
         val key = mkv.keyboard?.getKey(KeyCode.EMOJI_SEARCH) ?: return false
