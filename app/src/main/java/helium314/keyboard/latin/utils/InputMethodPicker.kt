@@ -2,12 +2,17 @@
 
 package helium314.keyboard.latin.utils
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.Context
+import android.graphics.PixelFormat
 import android.os.IBinder
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.style.RelativeSizeSpan
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodSubtype
@@ -17,8 +22,36 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils.displayName
 
+@SuppressLint("ClickableViewAccessibility")
+fun showInputMethodPickerDialog(latinIme: LatinIME, richImm: RichInputMethodManager, windowToken: IBinder): AlertDialog {
+    val dialog = createInputMethodPickerDialog(latinIme, richImm, windowToken)
+    // the dialog is not focusable, so touches outside would reach the keyboard or the app
+    // a transparent window below the dialog catches them and only closes the dialog
+    val windowManager = latinIme.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    val touchBlocker = View(latinIme)
+    touchBlocker.setOnTouchListener { _, event ->
+        // close on up, not down: a back gesture starts as a touch and ends with cancel
+        if (event.actionMasked == MotionEvent.ACTION_UP) dialog.cancel()
+        true
+    }
+    val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSPARENT
+    )
+    params.token = windowToken
+    windowManager.addView(touchBlocker, params) // added first, so it is below the dialog
+    dialog.setOnDismissListener {
+        if (touchBlocker.isAttachedToWindow) windowManager.removeView(touchBlocker)
+    }
+    dialog.show()
+    return dialog
+}
+
 // similar to what showSubtypePicker does in https://github.com/rkkr/simple-keyboard/blob/master/app/src/main/java/rkr/simplekeyboard/inputmethod/latin/RichInputMethodManager.java
-fun createInputMethodPickerDialog(latinIme: LatinIME, richImm: RichInputMethodManager, windowToken: IBinder): AlertDialog {
+private fun createInputMethodPickerDialog(latinIme: LatinIME, richImm: RichInputMethodManager, windowToken: IBinder): AlertDialog {
     val pm = latinIme.packageManager
     val thisImi = richImm.inputMethodInfoOfThisIme
     val currentSubtype = richImm.currentSubtype.rawSubtype
@@ -80,6 +113,8 @@ fun createInputMethodPickerDialog(latinIme: LatinIME, richImm: RichInputMethodMa
     layoutParams?.token = windowToken
     layoutParams?.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
     window?.attributes = layoutParams
-    window?.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+    // not focusable, because some apps (e.g. browsers on some websites) hide the keyboard when losing focus
+    // back is handled in LatinIME
+    window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
     return dialog
 }
