@@ -103,6 +103,16 @@ class KeyboardSwitcher private constructor() {
     private var emojiSearchLayoutSet: KeyboardLayoutSet? = null
     /** Text typed into the emoji search field, null if not searching. */
     val emojiSearchQuery: CharSequence? get() = if (isEmojiSearchActive) inputView?.emojiSearchView?.query else null
+    var isEmojiSearchCursorVisible = true
+        private set
+    private val emojiSearchCursorBlink = object : Runnable {
+        override fun run() {
+            if (!isEmojiSearchActive) return
+            isEmojiSearchCursorVisible = !isEmojiSearchCursorVisible
+            invalidateEmojiSearchField()
+            inputView?.keyboardView?.postDelayed(this, CURSOR_BLINK_MILLIS)
+        }
+    }
 
     val mainKeyboardView get() = inputView?.keyboardView
     val keyboard get() = mainKeyboardView?.keyboard
@@ -235,7 +245,8 @@ class KeyboardSwitcher private constructor() {
         }
         val stripContainer = inputView.stripContainer
         val stripHeight = if (stripContainer.isShown) stripContainer.height else 0
-        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight
+        val emojiSearchHeight = if (inputView.emojiSearchView.isShown) inputView.emojiSearchView.height else 0
+        var visibleTopY = inputHeight - (if (visibleKeyboardView.isShown) visibleKeyboardView.height else 0) - stripHeight - emojiSearchHeight
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = themeContext.resources.displayMetrics.heightPixels
 
@@ -313,6 +324,7 @@ class KeyboardSwitcher private constructor() {
             .build()
         isEmojiSearchActive = true
         inputView.emojiSearchView.start { latinIME.onTextInput(it) }
+        restartCursorBlink()
         // auto-capitalization depends on the app's text field, which is not where we type
         state.onResetKeyboardStateToAlphabet(Constants.TextUtils.CAP_MODE_OFF, null)
     }
@@ -326,12 +338,21 @@ class KeyboardSwitcher private constructor() {
 
     fun onEmojiSearchText(text: String) {
         inputView?.emojiSearchView?.addText(text)
-        invalidateEmojiSearchField()
+        restartCursorBlink()
     }
 
     fun onEmojiSearchDelete() {
         inputView?.emojiSearchView?.delete()
+        restartCursorBlink()
+    }
+
+    // cursor stays visible while typing
+    private fun restartCursorBlink() {
+        val keyboardView = inputView?.keyboardView ?: return
+        keyboardView.removeCallbacks(emojiSearchCursorBlink)
+        isEmojiSearchCursorVisible = true
         invalidateEmojiSearchField()
+        keyboardView.postDelayed(emojiSearchCursorBlink, CURSOR_BLINK_MILLIS)
     }
 
     private fun invalidateEmojiSearchField() {
@@ -343,6 +364,7 @@ class KeyboardSwitcher private constructor() {
         if (!isEmojiSearchActive) return
         isEmojiSearchActive = false
         emojiSearchLayoutSet = null
+        inputView?.keyboardView?.removeCallbacks(emojiSearchCursorBlink)
         inputView?.emojiSearchView?.let {
             it.stop()
             it.isGone = true
@@ -748,6 +770,7 @@ class KeyboardSwitcher private constructor() {
 
     companion object {
         private val TAG = KeyboardSwitcher::class.java.simpleName
+        private const val CURSOR_BLINK_MILLIS = 500L
         private const val EXTENDED_TOUCHABLE_REGION_HEIGHT = 100
 
         @SuppressLint("StaticFieldLeak") // todo: actually we would want the instance to go down with LatinIME

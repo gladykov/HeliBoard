@@ -772,7 +772,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
         final float textLeft = iconLeft + iconSize + radius / 2;
         final float textWidth = textRight - textLeft;
-        final boolean showHint = query == null || query.length() == 0;
+        final boolean showHint = query == null; // no hint while searching
+        final boolean isEmpty = query == null || query.length() == 0;
         final String text = showHint ? getContext().getString(R.string.search_field_placeholder) : query.toString();
         paint.setTypeface(Typeface.DEFAULT);
         paint.setTextSize(mLanguageOnSpacebarTextSize);
@@ -780,7 +781,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         paint.setColor(showHint ? ColorUtils.blendARGB(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND), textColor, 0.5f) : textColor);
         final float baseline = height / 2f + (-paint.ascent() - paint.descent()) / 2;
         final float shownTextWidth = Math.min(TypefaceUtils.getStringWidth(text, paint), textWidth);
-        if (textWidth > 0) {
+        if (textWidth > 0 && !(isEmpty && !showHint)) {
             // long text is cut on the left, so the end stays visible
             canvas.save();
             canvas.clipRect(textLeft, field.top, textRight, field.bottom);
@@ -788,8 +789,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             canvas.drawText(text, textLeft + shownTextWidth, baseline, paint);
             canvas.restore();
         }
-        if (query != null) { // cursor
-            final float cursorX = showHint ? textLeft : textLeft + shownTextWidth + 2;
+        if (query != null && KeyboardSwitcher.getInstance().isEmojiSearchCursorVisible()) {
+            final float cursorX = isEmpty ? textLeft : textLeft + shownTextWidth + 2;
             paint.setColor(textColor);
             canvas.drawRect(cursorX, height / 2f - iconSize / 2f, cursorX + 3, height / 2f + iconSize / 2f, paint);
         }
