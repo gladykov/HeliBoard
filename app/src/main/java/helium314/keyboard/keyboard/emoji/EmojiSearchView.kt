@@ -34,6 +34,8 @@ class EmojiSearchView(context: Context, attrs: AttributeSet?) : HorizontalScroll
     init {
         Settings.getValues().mColors.setBackground(this, ColorType.MAIN_BACKGROUND)
         isHorizontalScrollBarEnabled = false
+        // a fling past the edge leaves a stretch that swallows the next swipe
+        overScrollMode = OVER_SCROLL_NEVER
         results.orientation = LinearLayout.HORIZONTAL
         addView(results, LayoutParams(LayoutParams.WRAP_CONTENT, itemSize))
     }
