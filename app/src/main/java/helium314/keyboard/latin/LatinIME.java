@@ -1190,8 +1190,7 @@ public class LatinIME extends InputMethodService implements
         if (isShowingOptionDialog()) return false;
         View keyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mRichImm.hasMultipleEnabledIMEsOrSubtypes(true) && keyboardView != null) {
-            mOptionsDialog = InputMethodPickerKt.createInputMethodPickerDialog(this, mRichImm, keyboardView.getWindowToken());
-            mOptionsDialog.show();
+            mOptionsDialog = InputMethodPickerKt.showInputMethodPickerDialog(this, mRichImm, keyboardView.getWindowToken());
             return true;
         }
         return false;
@@ -1497,6 +1496,9 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        // the input method picker dialog is not focusable, so back needs to be handled here
+        if (keyCode == KeyEvent.KEYCODE_BACK && isShowingOptionDialog())
+            return true;
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
         return super.onKeyDown(keyCode, keyEvent);
@@ -1504,6 +1506,11 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && isShowingOptionDialog()) {
+            mOptionsDialog.dismiss();
+            mOptionsDialog = null;
+            return true;
+        }
         if (mKeyboardActionListener.onKeyUp(keyCode, keyEvent))
             return true;
         return super.onKeyUp(keyCode, keyEvent);
