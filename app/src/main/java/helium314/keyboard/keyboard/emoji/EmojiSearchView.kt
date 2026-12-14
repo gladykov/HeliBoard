@@ -25,7 +25,6 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.SingleDictionaryFacilitator
-import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.settings.Settings
@@ -49,7 +48,6 @@ class EmojiSearchView(context: Context, attrs: AttributeSet?) : HorizontalScroll
     val query = StringBuilder()
 
     init {
-        Settings.getValues().mColors.setBackground(this, ColorType.MAIN_BACKGROUND)
         isHorizontalScrollBarEnabled = false
         // a fling past the edge leaves a stretch that swallows the next swipe
         overScrollMode = OVER_SCROLL_NEVER
