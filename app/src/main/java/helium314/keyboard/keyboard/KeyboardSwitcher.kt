@@ -703,6 +703,7 @@ class KeyboardSwitcher private constructor() {
             if (KeyboardState.SwitchActions.DEBUG_ACTION) {
                 Log.d(TAG, "setNumpadKeyboard")
             }
+            stopEmojiSearch()
             setKeyboard(KeyboardElement.NUMPAD, KeyboardSwitchState.OTHER)
         }
 

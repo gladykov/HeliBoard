@@ -113,7 +113,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params) } }
 
         val allFunctionalKeys = LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
-        if (params.mId.emojiSearch && allFunctionalKeys.isNotEmpty()) // use the row with the emoji search field
+        if (params.mId.emojiSearch && params.mId.element.takesFunctionalKeys) // use the row with the emoji search field
             allFunctionalKeys[allFunctionalKeys.lastIndex] = LayoutParser.parseLayout(LayoutType.EMOJI_BOTTOM, params, context).last()
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
 
