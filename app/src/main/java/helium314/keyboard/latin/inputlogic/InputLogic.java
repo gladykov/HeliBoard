@@ -615,6 +615,25 @@ public final class InputLogic {
         ++mAutoCommitSequenceNumber;
     }
 
+    /** Gets the word for a gesture without changing the text field, for emoji search. Callback is on the UI thread. */
+    public void getEmojiSearchGestureWord(final InputPointers batchPointers, final OnGetSuggestedWordsCallback callback) {
+        final Keyboard keyboard = KeyboardSwitcher.getInstance().getKeyboard();
+        if (keyboard == null) return;
+        final WordComposer composer = new WordComposer();
+        composer.setBatchInputPointers(batchPointers);
+        final SettingsValues settingsValues = Settings.getValues();
+        mInputLogicHandler.getSuggestedWords(() -> {
+            try {
+                final SuggestedWords words = mSuggest.getSuggestedWords(composer, null, NgramContext.EMPTY_PREV_WORDS_INFO,
+                        keyboard, settingsValues.mSettingsValuesForSuggestion, false, InputStyle.TAIL_BATCH,
+                        SuggestedWords.NOT_A_SEQUENCE_NUMBER);
+                mLatinIME.mHandler.post(() -> callback.onGetSuggestedWords(words));
+            } catch (Exception e) {
+                Log.e(TAG, "Error getting gesture word for emoji search", e);
+            }
+        });
+    }
+
     public void onCancelBatchInput(final LatinIME.UIHandler handler) {
         mInputLogicHandler.onCancelBatchInput();
         handler.showGesturePreviewAndSetSuggestions(

@@ -330,6 +330,8 @@ class KeyboardSwitcher private constructor() {
             .setSubtype(richImm.currentSubtype)
             .setEmojiSearch()
             .build()
+        // the search keyboard is an alphabet layout: start from the emoji view so that switching to it loads the keyboard
+        if (!isShowingEmojiPalettes) setEmojiKeyboard()
         isEmojiSearchActive = true
         inputView.emojiSearchView.start(query) { latinIME.onTextInput(it) }
         restartCursorBlink()
@@ -348,6 +350,12 @@ class KeyboardSwitcher private constructor() {
     fun onEmojiSearchText(text: String) {
         inputView?.emojiSearchView?.addText(text)
         restartCursorBlink()
+    }
+
+    /** Adds a gesture typed word to the search, separated by a space. */
+    fun onEmojiSearchWord(word: String) {
+        val query = emojiSearchQuery ?: return // search closed meanwhile
+        onEmojiSearchText(if (query.isEmpty() || query.last() == ' ') word else " $word")
     }
 
     fun onEmojiSearchDelete() {
@@ -479,9 +487,9 @@ class KeyboardSwitcher private constructor() {
             latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState, null
         )
         if (searchQuery != null) {
-            // search again in the new language, starting from the emoji view as when tapping the search field
-            setEmojiKeyboard()
+            // search again in the new language, or show the emoji view if it can't be searched
             if (hasEmojiDict()) startEmojiSearch(searchQuery)
+            else setEmojiKeyboard()
         } else if (wasEmoji) {
             setEmojiKeyboard()
         } else if (wasClipboard) {

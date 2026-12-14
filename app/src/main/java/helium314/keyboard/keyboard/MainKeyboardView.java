@@ -761,12 +761,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         final int iconSize = (int) (field.height() * 0.6f);
         final int iconTop = (height - iconSize) / 2;
         final int iconLeft = (int) (field.left + radius / 2);
-        drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(KeyboardIconsSet.NAME_SEARCH_KEY), iconLeft, iconTop, iconSize);
+        drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(KeyboardIconsSet.NAME_SEARCH_KEY), iconLeft, iconTop, iconSize, colors);
         float textRight = field.right - radius / 2;
         final CharSequence query = KeyboardSwitcher.getInstance().getEmojiSearchQuery();
         if (query != null) { // searching: close button on the right
             final int closeLeft = (int) (field.right - radius / 2 - iconSize);
-            drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name()), closeLeft, iconTop, iconSize);
+            drawIcon(canvas, keyboard.mIconsSet.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name()), closeLeft, iconTop, iconSize, colors);
             textRight = closeLeft - radius / 4;
         }
 
@@ -796,8 +796,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
     }
 
-    private static void drawIcon(final Canvas canvas, @Nullable final Drawable icon, final int left, final int top, final int size) {
+    private static void drawIcon(final Canvas canvas, @Nullable final Drawable icon, final int left, final int top, final int size,
+            final Colors colors) {
         if (icon == null) return;
+        colors.setColor(icon, ColorType.EMOJI_SEARCH_TEXT); // same color as the search text
         icon.setBounds(left, top, left + size, top + size);
         icon.draw(canvas);
     }

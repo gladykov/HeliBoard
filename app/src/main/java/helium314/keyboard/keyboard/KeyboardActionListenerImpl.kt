@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.keyboard
 
+import helium314.keyboard.latin.suggestions.SuggestedWords
+import helium314.keyboard.latin.suggestions.Suggest
 import android.text.InputType
 import android.util.SparseArray
 import android.view.KeyEvent
@@ -221,7 +223,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onEndBatchInput(batchPointers: InputPointers?) {
-        if (!keyboardSwitcher.isEmojiSearchActive) latinIME.onEndBatchInput(batchPointers)
+        if (!keyboardSwitcher.isEmojiSearchActive) return latinIME.onEndBatchInput(batchPointers)
+        // gesture typing in emoji search: the word goes into the search field
+        if (batchPointers == null) return
+        latinIME.getEmojiSearchGestureWord(batchPointers, object : Suggest.OnGetSuggestedWordsCallback {
+            override fun onGetSuggestedWords(suggestedWords: SuggestedWords) {
+                if (!suggestedWords.isEmpty()) keyboardSwitcher.onEmojiSearchWord(suggestedWords.getWord(0))
+            }
+        })
     }
 
     override fun onCancelBatchInput() = latinIME.onCancelBatchInput()

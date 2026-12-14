@@ -1278,6 +1278,11 @@ public class LatinIME extends InputMethodService implements
         mGestureConsumer.onGestureCompleted(batchPointers);
     }
 
+    public void getEmojiSearchGestureWord(final InputPointers batchPointers,
+            final helium314.keyboard.latin.suggestions.Suggest.OnGetSuggestedWordsCallback callback) {
+        mInputLogic.getEmojiSearchGestureWord(batchPointers, callback);
+    }
+
     public void onCancelBatchInput() {
         mInputLogic.onCancelBatchInput(mHandler);
         mGestureConsumer.onGestureCanceled();
