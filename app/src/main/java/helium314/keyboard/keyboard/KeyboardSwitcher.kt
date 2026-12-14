@@ -477,9 +477,9 @@ class KeyboardSwitcher private constructor() {
             latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState, null
         )
         if (searchQuery != null) {
-            // search again in the new language, or show the emoji view if it can't be searched
+            // search again in the new language, starting from the emoji view as when tapping the search field
+            setEmojiKeyboard()
             if (hasEmojiDict()) startEmojiSearch(searchQuery)
-            else setEmojiKeyboard()
         } else if (wasEmoji) {
             setEmojiKeyboard()
         } else if (wasClipboard) {
