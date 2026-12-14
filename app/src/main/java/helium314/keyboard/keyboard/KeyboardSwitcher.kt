@@ -37,6 +37,7 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InsetsOutlineProvider
 import helium314.keyboard.latin.databinding.InputViewBinding
 import helium314.keyboard.latin.settings.Settings
@@ -95,6 +96,9 @@ class KeyboardSwitcher private constructor() {
     // currently used KeyboardLayoutSet, null until first call to loadKeyboard
     private var keyboardLayoutSet: KeyboardLayoutSet? = null
 
+    var isEmojiSearchActive = false
+        private set
+
     val mainKeyboardView get() = inputView?.keyboardView
     val keyboard get() = mainKeyboardView?.keyboard
     val wrapperView get() = inputView?.wrapperView
@@ -129,6 +133,7 @@ class KeyboardSwitcher private constructor() {
     fun onCreateInputView(displayContext: Context, isHardwareAcceleratedDrawingEnabled: Boolean): View {
         Log.d(TAG, "create new input view")
         val prefs = displayContext.prefs()
+        stopEmojiSearch()
         inputView?.keyboardView?.closing()
         clipboardHistory?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
         inputView?.suggestionStripView?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
@@ -174,7 +179,7 @@ class KeyboardSwitcher private constructor() {
             settings.loadSettings(displayContext, settings.current.mLocale, settings.current.mInputAttributes)
             if (inputView != null) latinIME.setInputView(onCreateInputView(displayContext, isHardwareAcceleratedDrawingEnabled))
         } else if (inputView != null
-            && (latinIME.hasSuggestionStripView() == (Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN || latinIME.isEmojiSearch))) {
+            && (latinIME.hasSuggestionStripView() == (Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN))) {
             latinIME.updateSuggestionStripView(inputView!!.root)
         }
     }
@@ -252,21 +257,18 @@ class KeyboardSwitcher private constructor() {
             outInsets.touchableRegion.set(touchLeft, touchTop, touchRight, touchBottom)
         }
 
-
-        // Has to be subtracted after calculating touchableRegion
-        visibleTopY -= latinIME.emojiSearchActivityHeight
-
         outInsets.contentTopInsets = visibleTopY
         outInsets.visibleTopInsets = visibleTopY
         insetsUpdater.setInsets(outInsets, inputView.root)
     }
 
-    private fun hasSuggestionStripView() = Settings.getValues().mToolbarMode != ToolbarMode.HIDDEN && !latinIME.isEmojiSearch
+    private fun hasSuggestionStripView() = Settings.getValues().mToolbarMode != ToolbarMode.HIDDEN
 
     fun loadKeyboard(
         editorInfo: EditorInfo?, settingsValues: SettingsValues, currentAutoCapsState: Int,
         currentRecapitalizeState: RecapitalizeMode?, internalAction: KeyboardLayoutSet.InternalAction?
     ) {
+        stopEmojiSearch()
         val builder = KeyboardLayoutSet.Builder(themeContext, editorInfo, settingsValues)
         val keyboardWidth = ResourceUtils.getKeyboardWidth(themeContext, settingsValues)
         val keyboardHeight = ResourceUtils.getKeyboardHeight(themeContext.resources, settingsValues)
@@ -291,7 +293,36 @@ class KeyboardSwitcher private constructor() {
     }
 
     fun onHideWindow() {
+        stopEmojiSearch()
         inputView?.keyboardView?.onHideWindow()
+    }
+
+    /** Shows the emoji search field and results above the letter keyboard. Typed text goes into the search field. */
+    fun startEmojiSearch() {
+        val inputView = inputView ?: return
+        isEmojiSearchActive = true
+        inputView.emojiSearchView.start(
+            onEmoji = { latinIME.onTextInput(it) },
+            onClose = {
+                stopEmojiSearch()
+                setEmojiKeyboard()
+            }
+        )
+        // auto-capitalization depends on the app's text field, which is not where we type
+        state.onResetKeyboardStateToAlphabet(Constants.TextUtils.CAP_MODE_OFF, null)
+    }
+
+    fun onEmojiSearchText(text: String) = inputView?.emojiSearchView?.addText(text)
+
+    fun onEmojiSearchDelete() = inputView?.emojiSearchView?.delete()
+
+    private fun stopEmojiSearch() {
+        if (!isEmojiSearchActive) return
+        isEmojiSearchActive = false
+        inputView?.emojiSearchView?.let {
+            it.stop()
+            it.isGone = true
+        }
     }
 
     fun onWindowShown() {
@@ -304,7 +335,8 @@ class KeyboardSwitcher private constructor() {
     private fun setMainKeyboardFrame(settingsValues: SettingsValues, toggleState: KeyboardSwitchState) {
         val inputView = inputView ?: return
         val isGone = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState)
-        inputView.stripContainer.isVisible = latinIME.hasSuggestionStripView()
+        inputView.stripContainer.isVisible = latinIME.hasSuggestionStripView() && !isEmojiSearchActive
+        inputView.emojiSearchView.isVisible = isEmojiSearchActive
         PointerTracker.switchTo(inputView.keyboardView)
         inputView.keyboardView.isGone = isGone
         inputView.keyboardFrame.isGone = isGone
@@ -560,6 +592,7 @@ class KeyboardSwitcher private constructor() {
             if (KeyboardState.SwitchActions.DEBUG_ACTION) {
                 Log.d(TAG, "setEmojiKeyboard")
             }
+            stopEmojiSearch()
             inputView.wrapperView.isGone = false
             inputView.keyboardFrame.isGone = false
             inputView.keyboardView.isGone = true
@@ -580,6 +613,7 @@ class KeyboardSwitcher private constructor() {
             if (KeyboardState.SwitchActions.DEBUG_ACTION) {
                 Log.d(TAG, "setClipboardKeyboard")
             }
+            stopEmojiSearch()
             inputView.wrapperView.isGone = false
             inputView.keyboardFrame.isGone = false
             inputView.keyboardView.isGone = true
@@ -713,5 +747,6 @@ class KeyboardSwitcher private constructor() {
         private val InputViewBinding.clipboardStripScrollView get() = mainKeyboardFrame.stripContainer.clipboardStripScrollView
         private val InputViewBinding.suggestionStripView get() = mainKeyboardFrame.stripContainer.suggestionStripView
         private val InputViewBinding.stripContainer get() = mainKeyboardFrame.stripContainer.root
+        private val InputViewBinding.emojiSearchView get() = mainKeyboardFrame.emojiSearchView
     }
 }
