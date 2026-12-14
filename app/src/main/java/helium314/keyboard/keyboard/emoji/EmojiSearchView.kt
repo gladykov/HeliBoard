@@ -40,10 +40,11 @@ class EmojiSearchView(context: Context, attrs: AttributeSet?) : HorizontalScroll
         addView(results, LayoutParams(LayoutParams.WRAP_CONTENT, itemSize))
     }
 
-    fun start(onEmoji: (String) -> Unit) {
+    fun start(text: String, onEmoji: (String) -> Unit) {
         this.onEmoji = onEmoji
         loadEmojiDefaultVersionsAndPopupSpecs(context)
         query.clear()
+        query.append(text)
         update()
     }
 

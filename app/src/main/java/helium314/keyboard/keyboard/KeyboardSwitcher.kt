@@ -5,6 +5,7 @@
  */
 package helium314.keyboard.keyboard
 
+import helium314.keyboard.latin.dictionary.DictionaryInfoUtils.getLocalesWithEmojiDicts
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -313,8 +314,15 @@ class KeyboardSwitcher private constructor() {
         inputView?.keyboardView?.onHideWindow()
     }
 
+    private fun hasEmojiDict(): Boolean {
+        val sv = Settings.getValues()
+        val dictLocales = getLocalesWithEmojiDicts(themeContext)
+        return sv.mLocale in dictLocales || sv.mSecondaryLocales.any { it in dictLocales }
+    }
+
     /** Shows letter rows above the emoji search field, and search results above them. Typed text goes into the search field. */
-    fun startEmojiSearch() {
+    @JvmOverloads
+    fun startEmojiSearch(query: String = "") {
         val inputView = inputView ?: return
         val sv = Settings.getValues()
         emojiSearchLayoutSet = KeyboardLayoutSet.Builder(themeContext, latinIME.currentInputEditorInfo, sv)
@@ -323,7 +331,7 @@ class KeyboardSwitcher private constructor() {
             .setEmojiSearch()
             .build()
         isEmojiSearchActive = true
-        inputView.emojiSearchView.start { latinIME.onTextInput(it) }
+        inputView.emojiSearchView.start(query) { latinIME.onTextInput(it) }
         restartCursorBlink()
         // auto-capitalization depends on the app's text field, which is not where we type
         state.onResetKeyboardStateToAlphabet(Constants.TextUtils.CAP_MODE_OFF, null)
@@ -461,13 +469,18 @@ class KeyboardSwitcher private constructor() {
 
     fun reloadMainKeyboard() {
         // Reload the entire keyboard, and switch to the previous layout
-        val wasEmoji = isShowingEmojiPalettes || isEmojiSearchActive // emoji search ends, back to the emoji view
+        val wasEmoji = isShowingEmojiPalettes
         val wasClipboard = isShowingClipboardHistory
+        val searchQuery = emojiSearchQuery?.toString()
         loadKeyboard(
             latinIME.currentInputEditorInfo, Settings.getValues(),
             latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState, null
         )
-        if (wasEmoji) {
+        if (searchQuery != null) {
+            // search again in the new language, or show the emoji view if it can't be searched
+            if (hasEmojiDict()) startEmojiSearch(searchQuery)
+            else setEmojiKeyboard()
+        } else if (wasEmoji) {
             setEmojiKeyboard()
         } else if (wasClipboard) {
             setClipboardKeyboard()
