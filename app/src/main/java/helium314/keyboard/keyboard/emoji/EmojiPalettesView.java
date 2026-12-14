@@ -49,6 +49,7 @@ import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
+import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.ResourceUtils;
 
 import static helium314.keyboard.latin.common.Constants.NOT_A_COORDINATE;
@@ -389,6 +390,9 @@ public final class EmojiPalettesView extends LinearLayout
         KeyboardLayoutSet kls = KeyboardLayoutSet.Builder.Companion.buildEmojiClipBottomRow(getContext(), editorInfo);
         Keyboard keyboard = kls.getKeyboard(KeyboardElement.EMOJI_BOTTOM_ROW);
         keyboardView.setKeyboard(keyboard);
+        keyboardView.startDisplayLanguageOnSpacebar(false,
+                LanguageOnSpacebarUtils.getLanguageOnSpacebarFormatType(keyboard.mId.getSubtype()),
+                RichInputMethodManager.getInstance().hasMultipleEnabledIMEsOrSubtypes(true));
     }
 
     private void setupSidePadding() {
@@ -481,7 +485,7 @@ public final class EmojiPalettesView extends LinearLayout
             var locale = RichInputMethodManager.getInstance().getCurrentSubtype().getLocale();
             if (sDictionaryFacilitator == null || ! sDictionaryFacilitator.isForLocale(locale)) {
                 closeDictionaryFacilitator();
-                sDictionaryFacilitator = EmojiSearchActivity.createEmojiDictFacilitatorForCurrentSettings(getContext());
+                sDictionaryFacilitator = EmojiSearchView.createEmojiDictFacilitatorForCurrentSettings(getContext());
             }
         } else {
             closeDictionaryFacilitator();

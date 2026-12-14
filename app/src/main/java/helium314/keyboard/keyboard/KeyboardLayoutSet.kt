@@ -115,6 +115,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         var keyboardHeight = 0
         var internalAction: InternalAction? = null
         var emojiSearchAvailable = false
+        var emojiSearch = false // bottom row is the emoji bottom row, for typing into the emoji search field
 
     }
 
@@ -153,6 +154,12 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
 
         fun setInternalAction(internalAction: InternalAction?): Builder {
             params.internalAction = internalAction
+            return this
+        }
+
+        fun setEmojiSearch(): Builder {
+            params.emojiSearch = true
+            params.emojiSearchAvailable = true
             return this
         }
 

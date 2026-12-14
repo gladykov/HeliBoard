@@ -333,7 +333,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             if (code == KeyCode.MULTIPLE_CODE_POINTS) {
                 sListener.onTextInput(key.getOutputText());
             } else if (code != KeyCode.NOT_SPECIFIED) {
-                if (mKeyboard.hasProximityCharsCorrection(code)) {
+                // emoji search needs the position to tell the keys in the search row from the others
+                if (mKeyboard.hasProximityCharsCorrection(code) || mKeyboard.mId.getEmojiSearch()) {
                     sListener.onCodeInput(code, x, y, isKeyRepeat);
                 } else {
                     sListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, isKeyRepeat);

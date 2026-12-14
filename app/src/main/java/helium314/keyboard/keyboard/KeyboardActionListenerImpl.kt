@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.keyboard
 
+import helium314.keyboard.latin.suggestions.SuggestedWords
+import helium314.keyboard.latin.suggestions.Suggest
 import android.text.InputType
 import android.util.SparseArray
 import android.view.KeyEvent
@@ -53,7 +55,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, pointerCount: Int, hapticEvent: HapticEvent) {
         metaOnPressKey(primaryCode)
-        keyboardSwitcher.onPressKey(primaryCode, pointerCount, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+        keyboardSwitcher.onPressKey(primaryCode, pointerCount, autoCapsState(), latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
         latinIME.hapticAndAudioFeedback(primaryCode, repeatCount, hapticEvent)
     }
@@ -65,7 +67,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onReleaseKey(primaryCode: Int, withSliding: Boolean) {
         metaOnReleaseKey(primaryCode)
-        keyboardSwitcher.onReleaseKey(primaryCode, withSliding, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+        keyboardSwitcher.onReleaseKey(primaryCode, withSliding, autoCapsState(), latinIME.currentRecapitalizeState)
     }
 
     override fun onKeyUp(keyCode: Int, keyEvent: KeyEvent): Boolean {
@@ -104,6 +106,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        if (keyboardSwitcher.isEmojiSearchActive && onEmojiSearchCodeInput(primaryCode, x, y, isKeyRepeat)) return
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
@@ -154,7 +157,52 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         metaAfterCodeInput(primaryCode)
     }
 
-    override fun onTextInput(text: String?) = latinIME.onTextInput(text)
+    override fun onTextInput(text: String?) {
+        if (keyboardSwitcher.isEmojiSearchActive) {
+            if (text != null) keyboardSwitcher.onEmojiSearchText(text)
+            return
+        }
+        latinIME.onTextInput(text)
+    }
+
+    // while searching emojis, text goes into the search field, other keys (shift, symbols, ...) work as usual
+    private fun onEmojiSearchCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean): Boolean {
+        when {
+            primaryCode == KeyCode.EMOJI_SEARCH -> {
+                if (isOnEmojiSearchCloseButton(x)) keyboardSwitcher.closeEmojiSearch(true)
+                return true
+            }
+            primaryCode == KeyCode.ALPHA -> {
+                keyboardSwitcher.closeEmojiSearch(false)
+                return true
+            }
+            // the delete key in the bottom row deletes in the app's text field
+            primaryCode == KeyCode.DELETE && isInEmojiSearchBottomRow(y) -> return false
+            primaryCode == KeyCode.DELETE -> keyboardSwitcher.onEmojiSearchDelete()
+            primaryCode == Constants.CODE_ENTER -> {}
+            primaryCode > 0 -> keyboardSwitcher.onEmojiSearchText(String(Character.toChars(primaryCode)))
+            else -> return false
+        }
+        val event = Event.createSoftwareKeypressEvent(primaryCode, 0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, isKeyRepeat)
+        keyboardSwitcher.onEvent(event, Constants.TextUtils.CAP_MODE_OFF, null)
+        return true
+    }
+
+    // the close button is drawn at the right end of the search field
+    private fun isInEmojiSearchBottomRow(y: Int): Boolean {
+        val mkv = keyboardSwitcher.mainKeyboardView ?: return false
+        val key = mkv.keyboard?.getKey(KeyCode.EMOJI_SEARCH) ?: return false
+        return mkv.getKeyY(y) >= key.y
+    }
+
+    private fun isOnEmojiSearchCloseButton(x: Int): Boolean {
+        val mkv = keyboardSwitcher.mainKeyboardView ?: return false
+        val key = mkv.keyboard?.getKey(KeyCode.EMOJI_SEARCH) ?: return false
+        return mkv.getKeyX(x) >= key.x + key.width - key.height
+    }
+
+    private fun autoCapsState() =
+        if (keyboardSwitcher.isEmojiSearchActive) Constants.TextUtils.CAP_MODE_OFF else latinIME.currentAutoCapsState
 
     override fun onContent(content: InputContentInfoCompat) {
         val editorInfo = latinIME.currentInputEditorInfo
@@ -166,11 +214,24 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
     }
 
-    override fun onStartBatchInput() = latinIME.onStartBatchInput()
+    override fun onStartBatchInput() {
+        if (!keyboardSwitcher.isEmojiSearchActive) latinIME.onStartBatchInput()
+    }
 
-    override fun onUpdateBatchInput(batchPointers: InputPointers?) = latinIME.onUpdateBatchInput(batchPointers)
+    override fun onUpdateBatchInput(batchPointers: InputPointers?) {
+        if (!keyboardSwitcher.isEmojiSearchActive) latinIME.onUpdateBatchInput(batchPointers)
+    }
 
-    override fun onEndBatchInput(batchPointers: InputPointers?) = latinIME.onEndBatchInput(batchPointers)
+    override fun onEndBatchInput(batchPointers: InputPointers?) {
+        if (!keyboardSwitcher.isEmojiSearchActive) return latinIME.onEndBatchInput(batchPointers)
+        // gesture typing in emoji search: the word goes into the search field
+        if (batchPointers == null) return
+        latinIME.getEmojiSearchGestureWord(batchPointers, object : Suggest.OnGetSuggestedWordsCallback {
+            override fun onGetSuggestedWords(suggestedWords: SuggestedWords) {
+                if (!suggestedWords.isEmpty()) keyboardSwitcher.onEmojiSearchWord(suggestedWords.getWord(0))
+            }
+        })
+    }
 
     override fun onCancelBatchInput() = latinIME.onCancelBatchInput()
 
@@ -178,7 +239,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     override fun onCancelInput() { }
 
     override fun onFinishSlidingInput() =
-        keyboardSwitcher.onFinishSlidingInput(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+        keyboardSwitcher.onFinishSlidingInput(autoCapsState(), latinIME.currentRecapitalizeState)
 
     override fun onCustomRequest(request: KeyboardActionListener.CustomAction) = when (request) {
         KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER -> latinIME.showInputPickerDialog()
