@@ -461,7 +461,7 @@ class KeyboardSwitcher private constructor() {
 
     fun reloadMainKeyboard() {
         // Reload the entire keyboard, and switch to the previous layout
-        val wasEmoji = isShowingEmojiPalettes
+        val wasEmoji = isShowingEmojiPalettes || isEmojiSearchActive // emoji search ends, back to the emoji view
         val wasClipboard = isShowingClipboardHistory
         loadKeyboard(
             latinIME.currentInputEditorInfo, Settings.getValues(),
